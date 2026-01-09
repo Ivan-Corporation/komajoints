@@ -1,4 +1,3 @@
-// hooks/useCamera.ts
 import { useEffect, useRef, useState } from "react";
 
 export const useCamera = () => {

@@ -1,4 +1,3 @@
-// hooks/useExerciseDetection.ts
 import { useEffect, useRef, useState, useCallback } from "react";
 import {
   initializePoseLandmarker,
