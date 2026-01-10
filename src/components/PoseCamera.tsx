@@ -1,8 +1,10 @@
+// components/PoseCamera.tsx
 import { useEffect, useRef } from "react";
 import { DrawingUtils, PoseLandmarker } from "@mediapipe/tasks-vision";
 import { useCamera } from "../hooks/useCamera";
 import { useExerciseDetection } from "../hooks/useExerciseDetection";
 import { getExerciseColors, getExerciseIcon } from "../lib/poseDetection";
+import { drawUIOverlay } from "../utils/canvasOverlay";
 import type { ExerciseType } from "../types/exercises";
 
 interface PoseCameraProps {
@@ -112,7 +114,7 @@ export default function PoseCamera({
             fillColor: colors.primary,
           });
 
-          // Draw connections - FIXED: Use PoseLandmarker.POSE_CONNECTIONS
+          // Draw connections
           drawingUtils.drawConnectors(
             result.landmarks[0],
             PoseLandmarker.POSE_CONNECTIONS,
@@ -124,13 +126,25 @@ export default function PoseCamera({
 
           // Run exercise detection
           detectExercise(result.landmarks);
-        } else {
-          // We'll handle this in the UI overlay instead
-          // Don't setFormFeedback here since it's not available
         }
 
-        // Draw UI overlay
-        drawUIOverlay(ctx, canvas.width, canvas.height);
+        // Draw UI overlay using the utility function
+        drawUIOverlay(ctx, {
+          width: canvas.width,
+          height: canvas.height,
+          isMobile: canvas.width < 768,
+          exercise,
+          variation,
+          colors,
+          stats: {
+            repCount,
+            holdTime,
+            holdStartTime,
+            formScore,
+            formFeedback,
+          },
+          poseLandmarker,
+        });
       } catch (detectionError) {
         console.error("Detection error:", detectionError);
       }
@@ -146,100 +160,7 @@ export default function PoseCamera({
         animationRef.current = null;
       }
     };
-  }, [poseLandmarker, isActive, isCameraReady, exercise, variation, colors, detectExercise]);
-
-  // Draw UI overlay function - with mobile responsiveness
-  const drawUIOverlay = (ctx: CanvasRenderingContext2D, width: number, height: number) => {
-    // Calculate responsive sizes based on screen width
-    const isMobile = width < 768;
-    const scaleFactor = isMobile ? 0.8 : 1;
-    
-    const overlayWidth = isMobile ? 280 : 320;
-    const overlayHeight = exercise === "pushup" 
-      ? (isMobile ? 120 : 140) 
-      : (isMobile ? 130 : 150);
-    const overlayX = isMobile ? 10 : 20;
-    const overlayY = isMobile ? 10 : 20;
-    
-    const titleFontSize = isMobile ? 14 : 18;
-    const metricFontSize = isMobile ? 24 : (exercise === "pushup" ? 32 : 36);
-    const feedbackFontSize = isMobile ? 12 : 16;
-
-    // Draw overlay background with gradient
-    const gradient = ctx.createLinearGradient(overlayX, overlayY, overlayX, overlayY + overlayHeight);
-    gradient.addColorStop(0, "rgba(0, 0, 0, 0.85)");
-    gradient.addColorStop(1, "rgba(0, 0, 0, 0.95)");
-    
-    ctx.fillStyle = gradient;
-    ctx.fillRect(overlayX, overlayY, overlayWidth, overlayHeight);
-    
-    // Draw border
-    ctx.strokeStyle = colors.accent;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(overlayX, overlayY, overlayWidth, overlayHeight);
-
-    // Draw exercise title
-    ctx.fillStyle = "#ffffff";
-    ctx.font = `bold ${titleFontSize}px 'Segoe UI', Arial, sans-serif`;
-    
-    const title = exercise === "pushup" 
-      ? `${variation.charAt(0).toUpperCase() + variation.slice(1)} Push-ups`
-      : "Handstand Hold";
-    
-    ctx.fillText(title, overlayX + 12, overlayY + 25);
-
-    // Draw exercise-specific metrics
-    const textX = overlayX + 12;
-    
-    if (exercise === "pushup") {
-      // Reps counter
-      ctx.font = `bold ${metricFontSize}px 'Segoe UI', Arial, sans-serif`;
-      ctx.fillStyle = repCount > 0 ? colors.text : "#cccccc";
-      ctx.fillText(`Reps: ${repCount}`, textX, overlayY + (isMobile ? 55 : 70));
-      
-      // Form score
-      ctx.font = `${feedbackFontSize}px 'Segoe UI', Arial, sans-serif`;
-      ctx.fillStyle = formScore > 80 ? "#00ff88" : formScore > 60 ? "#ffaa00" : "#ff4444";
-      ctx.fillText(`Form: ${formScore}/100`, textX, overlayY + (isMobile ? 80 : 100));
-      
-      // Feedback - truncate if too long on mobile
-      ctx.fillStyle = "#ffffff";
-      const feedback = formFeedback.length > (isMobile ? 30 : 50) 
-        ? formFeedback.substring(0, isMobile ? 28 : 48) + "..." 
-        : formFeedback;
-      ctx.fillText(feedback, textX, overlayY + (isMobile ? 100 : 125));
-    } else {
-      // Handstand timer
-      ctx.font = `bold ${metricFontSize}px 'Segoe UI', Arial, sans-serif`;
-      ctx.fillStyle = holdTime > 0 ? colors.text : "#cccccc";
-      ctx.fillText(`${holdTime}s`, textX, overlayY + (isMobile ? 60 : 75));
-      
-      // Status
-      ctx.font = `${feedbackFontSize}px 'Segoe UI', Arial, sans-serif`;
-      ctx.fillStyle = holdStartTime ? "#00ff88" : "#ffaa00";
-      const statusText = holdStartTime 
-        ? "Hold started!" 
-        : "Get inverted";
-      ctx.fillText(statusText, textX, overlayY + (isMobile ? 85 : 110));
-      
-      // Feedback
-      ctx.fillStyle = "#ffffff";
-      const feedback = formFeedback.length > (isMobile ? 25 : 40)
-        ? formFeedback.substring(0, isMobile ? 23 : 38) + "..."
-        : formFeedback;
-      ctx.fillText(feedback, textX, overlayY + (isMobile ? 105 : 135));
-    }
-    
-    // Draw "No person detected" message if no landmarks
-    if (!poseLandmarker?.lastResult?.landmarks?.length) {
-      ctx.fillStyle = "rgba(255, 0, 0, 0.7)";
-      ctx.fillRect(width - 200, 20, 180, 60);
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "14px 'Segoe UI', Arial, sans-serif";
-      ctx.fillText("No person detected", width - 190, 40);
-      ctx.fillText("Move into frame", width - 190, 60);
-    }
-  };
+  }, [poseLandmarker, isActive, isCameraReady, exercise, variation, colors, detectExercise, repCount, holdTime, holdStartTime, formScore, formFeedback]);
 
   // Handle camera retry
   const handleRetry = () => {
@@ -247,20 +168,10 @@ export default function PoseCamera({
     retryCamera();
   };
 
-  // Get responsive class for video container
-  const getVideoContainerClass = () => {
-    return "relative rounded-2xl overflow-hidden shadow-2xl bg-black w-full max-w-6xl mx-auto";
-  };
-
-  // Get responsive text sizes for status overlay
-  const getStatusTextSize = () => {
-    return "text-xs sm:text-sm";
-  };
-
   return (
-    <div className={getVideoContainerClass()}>
+    <div className="relative rounded-2xl overflow-hidden shadow-2xl bg-black w-full max-w-6xl mx-auto">
       {/* Video element with responsive aspect ratio */}
-      <div className="relative pt-[56.25%] bg-black"> {/* 16:9 aspect ratio */}
+      <div className="relative pt-[56.25%] bg-black">
         <video
           ref={videoRef}
           className="absolute top-0 left-0 w-full h-full object-cover"
@@ -336,7 +247,7 @@ export default function PoseCamera({
         <div className="absolute top-3 sm:top-4 right-3 sm:right-4 bg-black/70 backdrop-blur-sm rounded-lg p-2 sm:p-3 border border-white/10 max-w-[180px] sm:max-w-none">
           <div className="flex items-center gap-2">
             <div className={`w-2 h-2 rounded-full ${isActive ? 'animate-pulse bg-green-400' : 'bg-gray-500'}`} />
-            <span className={`font-medium ${getStatusTextSize()}`}>
+            <span className="font-medium text-xs sm:text-sm">
               {isActive ? (
                 <span className="text-green-400">Live</span>
               ) : (
@@ -344,7 +255,7 @@ export default function PoseCamera({
               )}
             </span>
           </div>
-          <div className={`text-gray-300 mt-1 capitalize ${getStatusTextSize()}`}>
+          <div className="text-gray-300 mt-1 capitalize text-xs sm:text-sm">
             <span className="hidden sm:inline">{exerciseIcon} </span>
             {exercise} • {variation}
           </div>
@@ -401,8 +312,6 @@ export default function PoseCamera({
             </div>
           </div>
         )}
-
-  
       </div>
 
       {/* Mobile controls overlay - outside video container */}
