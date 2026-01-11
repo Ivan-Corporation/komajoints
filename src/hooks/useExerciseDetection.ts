@@ -36,6 +36,7 @@ export const useExerciseDetection = ({
   const isDownPosition = useRef<boolean>(false);
   const formScore = useRef<number>(100);
   const detectionActive = useRef<boolean>(false);
+  const wasHoldingRef = useRef(false);
 
   // Initialize pose landmarker
   useEffect(() => {
@@ -127,38 +128,33 @@ export const useExerciseDetection = ({
       } else if (exercise === "handstand") {
         const result = detectHandstand(landmarks[0], holdStartTime);
 
-        // Update hold state
-        if (result.isHolding && !holdStartTime) {
-          setHoldStartTime(Date.now());
-        } else if (!result.isHolding && holdStartTime) {
-          // Hold ended, log the result
-          onExerciseComplete({
-            exercise: "handstand",
-            holdTime: result.holdTime,
-            formScore: result.formScore,
-            notes: result.feedback,
-          });
-          setHoldStartTime(null);
-        }
-
+        setHoldStartTime(result.holdStartTime);
         setHoldTime(result.holdTime);
-        // Update feedback
+
         if (result.feedback !== formFeedback) {
           setFormFeedback(result.feedback);
         }
 
-        // Update parent with current hold time
         if (result.isHolding) {
           onHoldTime(result.holdTime);
         }
+
+        if (wasHoldingRef.current && !result.isHolding) {
+          onExerciseComplete({
+            exercise: "handstand",
+            holdTime: result.holdTime,
+            formScore: result.formScore,
+            notes: "Handstand hold ended",
+          });
+        }
+
+        wasHoldingRef.current = result.isHolding;
       }
     },
     [
       exercise,
-      variation,
       repCount,
       holdStartTime,
-      formFeedback,
       onRepCount,
       onHoldTime,
       onExerciseComplete,

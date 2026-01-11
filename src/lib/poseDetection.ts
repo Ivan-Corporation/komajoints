@@ -34,11 +34,17 @@ export const initializePoseLandmarker = async () => {
 };
 
 // Exercise detection utilities
-export const calculateAngle = (a: Landmark, b: Landmark, c: Landmark): number => {
+export const calculateAngle = (
+  a: Landmark,
+  b: Landmark,
+  c: Landmark
+): number => {
   const ab = Math.sqrt(Math.pow(b.x - a.x, 2) + Math.pow(b.y - a.y, 2));
   const bc = Math.sqrt(Math.pow(b.x - c.x, 2) + Math.pow(b.y - c.y, 2));
   const ac = Math.sqrt(Math.pow(c.x - a.x, 2) + Math.pow(c.y - a.y, 2));
-  return Math.acos((ab * ab + bc * bc - ac * ac) / (2 * ab * bc)) * (180 / Math.PI);
+  return (
+    Math.acos((ab * ab + bc * bc - ac * ac) / (2 * ab * bc)) * (180 / Math.PI)
+  );
 };
 
 export const getDistance = (a: Landmark, b: Landmark): number => {
@@ -73,11 +79,12 @@ export const detectPushup = (
 
   // Calculate shoulder width for variation detection
   const shoulderWidth = Math.abs(leftShoulder.x - rightShoulder.x);
-  
+
   // Detect variation based on hand placement
   let detectedVariation = "regular";
-  const elbowToShoulderRatio = Math.abs(leftElbow.x - leftShoulder.x) / shoulderWidth;
-  
+  const elbowToShoulderRatio =
+    Math.abs(leftElbow.x - leftShoulder.x) / shoulderWidth;
+
   if (elbowToShoulderRatio > 1.5) detectedVariation = "wide";
   else if (elbowToShoulderRatio < 0.7) detectedVariation = "diamond";
 
@@ -104,7 +111,7 @@ export const detectPushup = (
   } else if (avgElbowAngle > 160 && isCurrentlyDown) {
     if (now - lastRepTime > repCooldown) {
       newIsDown = false;
-      
+
       // Check form
       if (!isBodyStraight) {
         formScore -= 30;
@@ -114,11 +121,11 @@ export const detectPushup = (
         formScore -= 20;
         feedback = "Extend arms fully!";
       }
-      
+
       if (formScore === 100) {
         feedback = "Perfect rep!";
       }
-      
+
       formScore = Math.max(60, formScore);
       newReps = currentReps + 1;
     }
@@ -137,6 +144,7 @@ export const detectPushup = (
 export interface HandstandDetectionResult {
   holdTime: number;
   isHolding: boolean;
+  holdStartTime: number | null;
   feedback: string;
   formScore: number;
 }
@@ -152,50 +160,79 @@ export const detectHandstand = (
   const leftAnkle = landmarks[27];
   const rightAnkle = landmarks[28];
 
-  // Check if body is inverted
+  // Midpoints
   const shoulderY = (leftShoulder.y + rightShoulder.y) / 2;
   const hipY = (leftHip.y + rightHip.y) / 2;
-  const ankleY = (leftAnkle.y + rightAnkle.y) / 2;
 
-  const isInverted = shoulderY > ankleY;
-  const bodyAngle = Math.abs(shoulderY - ankleY);
-  const isAligned = Math.abs(shoulderY - hipY) < 0.1; // Shoulders and hips aligned
+  const shoulderX = (leftShoulder.x + rightShoulder.x) / 2;
+  const hipX = (leftHip.x + rightHip.x) / 2;
+
+  // Inversion check (MediaPipe y-axis is inverted)
+  const isInverted = hipY < shoulderY - 0.03;
+  const isAligned = Math.abs(shoulderX - hipX) < 0.05;
+
+  // Angle points
+  const hip = {
+    x: (leftHip.x + rightHip.x) / 2,
+    y: (leftHip.y + rightHip.y) / 2,
+  };
+
+  const ankle = {
+    x: (leftAnkle.x + rightAnkle.x) / 2,
+    y: (leftAnkle.y + rightAnkle.y) / 2,
+  };
+
+  const angle = calculateAngle({ x: shoulderX, y: shoulderY }, hip, ankle);
+
+  const straightnessError = Math.abs(180 - angle);
 
   let newHoldStartTime = holdStartTime;
-  let feedback = "";
-  let formScore = 85; // Base score for handstand
+  let feedback = "Get inverted to start timer";
+  let formScore = 85;
 
-  if (isInverted && bodyAngle > 0.25) {
+  // ───────────── FALL DETECTION ─────────────
+  if (!isInverted) {
+    if (holdStartTime) {
+      feedback = "You fell – timer stopped";
+    }
+    newHoldStartTime = null;
+  }
+
+  // ───────────── HOLD DETECTION ─────────────
+  if (isInverted) {
     if (!holdStartTime) {
       newHoldStartTime = Date.now();
-      feedback = "Hold this position! Timer started!";
+      feedback = "Handstand detected! Timer started";
     } else {
-      const currentHoldTime = Math.floor((Date.now() - holdStartTime) / 1000);
-      feedback = `Great hold! ${currentHoldTime}s`;
+      feedback = "Holding handstand...";
     }
-    
-    // Adjust form score based on alignment
+
+    // Vertical alignment bonus
     if (isAligned) {
       formScore = 95;
-      if (!feedback.includes("Perfect")) {
-        feedback = "Perfect form! " + feedback;
-      }
     }
-  } else {
-    if (holdStartTime) {
-      feedback = "Reset for next attempt";
+
+    const angleScore = Math.max(0, 100 - straightnessError * 2);
+    formScore = Math.min(formScore, angleScore);
+
+    // 🍌 Banana feedback
+    if (straightnessError > 15) {
+      feedback = "🍌 Banana shape – straighten your body";
+    } else if (straightnessError > 8) {
+      feedback = "Slight arch – tighten core";
     } else {
-      feedback = "Get inverted to start timer";
+      feedback = "Perfect handstand form! 🔥";
     }
   }
 
-  const holdTime = holdStartTime 
-    ? Math.floor((Date.now() - holdStartTime) / 1000) 
+  const holdTime = newHoldStartTime
+    ? Math.floor((Date.now() - newHoldStartTime) / 1000)
     : 0;
 
   return {
     holdTime,
-    isHolding: !!holdStartTime,
+    isHolding: !!newHoldStartTime,
+    holdStartTime: newHoldStartTime,
     feedback,
     formScore,
   };
@@ -209,21 +246,21 @@ export const getExerciseColors = (exercise: ExerciseType) => {
         primary: "#00ff88",
         secondary: "#00ccff",
         accent: "#0066ff",
-        text: "#00ff88"
+        text: "#00ff88",
       };
     case "handstand":
       return {
         primary: "#ff6b9d",
         secondary: "#ff99cc",
         accent: "#ff3366",
-        text: "#ff6b9d"
+        text: "#ff6b9d",
       };
     default:
       return {
         primary: "#00ff88",
         secondary: "#00ccff",
         accent: "#0066ff",
-        text: "#00ff88"
+        text: "#00ff88",
       };
   }
 };
@@ -231,8 +268,11 @@ export const getExerciseColors = (exercise: ExerciseType) => {
 // Get exercise icon
 export const getExerciseIcon = (exercise: ExerciseType) => {
   switch (exercise) {
-    case "pushup": return "💪";
-    case "handstand": return "🤸";
-    default: return "🏋️";
+    case "pushup":
+      return "💪";
+    case "handstand":
+      return "🤸";
+    default:
+      return "🏋️";
   }
 };

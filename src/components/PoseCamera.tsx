@@ -26,7 +26,7 @@ export default function PoseCamera({
 }: PoseCameraProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animationRef = useRef<number | null>(null);
-  
+
   // Use custom hooks
   const { videoRef, cameraError, isCameraReady, retryCamera } = useCamera();
   const {
@@ -160,7 +160,20 @@ export default function PoseCamera({
         animationRef.current = null;
       }
     };
-  }, [poseLandmarker, isActive, isCameraReady, exercise, variation, colors, detectExercise, repCount, holdTime, holdStartTime, formScore, formFeedback]);
+  }, [
+    poseLandmarker,
+    isActive,
+    isCameraReady,
+    exercise,
+    variation,
+    colors,
+    detectExercise,
+    repCount,
+    holdTime,
+    holdStartTime,
+    formScore,
+    formFeedback,
+  ]);
 
   // Handle camera retry
   const handleRetry = () => {
@@ -172,6 +185,11 @@ export default function PoseCamera({
     <div className="relative rounded-2xl overflow-hidden shadow-2xl bg-black w-full max-w-6xl mx-auto">
       {/* Video element with responsive aspect ratio */}
       <div className="relative pt-[56.25%] bg-black">
+        {exercise === "handstand" && formScore < 70 && (
+          <div className="absolute top-16 left-1/2 -translate-x-1/2 text-4xl animate-pulse">
+            🍌
+          </div>
+        )}
         <video
           ref={videoRef}
           className="absolute top-0 left-0 w-full h-full object-cover"
@@ -179,7 +197,7 @@ export default function PoseCamera({
           muted
           autoPlay
         />
-        
+
         {/* Canvas overlay */}
         <canvas
           ref={canvasRef}
@@ -192,7 +210,9 @@ export default function PoseCamera({
             <div className="text-center p-4 sm:p-6">
               <div className="w-12 h-12 sm:w-16 sm:h-16 border-4 border-cyan-500/30 border-t-cyan-500 rounded-full animate-spin mx-auto mb-3 sm:mb-4"></div>
               <p className="text-cyan-300 font-medium text-sm sm:text-base">
-                {isLoading ? "Loading pose detection model..." : "Initializing camera..."}
+                {isLoading
+                  ? "Loading pose detection model..."
+                  : "Initializing camera..."}
               </p>
               <p className="text-gray-400 text-xs sm:text-sm mt-2">
                 {isLoading ? "This may take a few seconds" : "Please wait..."}
@@ -206,7 +226,9 @@ export default function PoseCamera({
           <div className="absolute inset-0 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
             <div className="text-center max-w-md bg-black/60 rounded-xl p-4 sm:p-6 border border-white/10">
               <div className="text-3xl sm:text-4xl mb-3 sm:mb-4">⚠️</div>
-              <h3 className="text-lg sm:text-xl font-bold text-red-400 mb-2">Detection Error</h3>
+              <h3 className="text-lg sm:text-xl font-bold text-red-400 mb-2">
+                Detection Error
+              </h3>
               <p className="text-gray-300 text-sm sm:text-base mb-4">{error}</p>
               <button
                 onClick={() => window.location.reload()}
@@ -223,8 +245,12 @@ export default function PoseCamera({
           <div className="absolute inset-0 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
             <div className="text-center max-w-md bg-black/60 rounded-xl p-4 sm:p-6 border border-white/10">
               <div className="text-3xl sm:text-4xl mb-3 sm:mb-4">📷</div>
-              <h3 className="text-lg sm:text-xl font-bold text-yellow-400 mb-2">Camera Issue</h3>
-              <p className="text-gray-300 text-sm sm:text-base mb-4">{cameraError}</p>
+              <h3 className="text-lg sm:text-xl font-bold text-yellow-400 mb-2">
+                Camera Issue
+              </h3>
+              <p className="text-gray-300 text-sm sm:text-base mb-4">
+                {cameraError}
+              </p>
               <div className="flex flex-col sm:flex-row gap-3 justify-center">
                 <button
                   onClick={handleRetry}
@@ -246,7 +272,11 @@ export default function PoseCamera({
         {/* Status overlay - responsive positioning */}
         <div className="absolute top-3 sm:top-4 right-3 sm:right-4 bg-black/70 backdrop-blur-sm rounded-lg p-2 sm:p-3 border border-white/10 max-w-[180px] sm:max-w-none">
           <div className="flex items-center gap-2">
-            <div className={`w-2 h-2 rounded-full ${isActive ? 'animate-pulse bg-green-400' : 'bg-gray-500'}`} />
+            <div
+              className={`w-2 h-2 rounded-full ${
+                isActive ? "animate-pulse bg-green-400" : "bg-gray-500"
+              }`}
+            />
             <span className="font-medium text-xs sm:text-sm">
               {isActive ? (
                 <span className="text-green-400">Live</span>
@@ -266,12 +296,15 @@ export default function PoseCamera({
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none p-4">
             <div className="text-center max-w-md w-full">
               <div className="inline-block bg-black/60 backdrop-blur-sm rounded-xl p-4 sm:p-6 border border-white/10 w-full">
-                <div className="text-sm sm:text-base mb-2 sm:mb-3">{exerciseIcon}</div>
+                <div className="text-sm sm:text-base mb-2 sm:mb-3">
+                  {exerciseIcon}
+                </div>
                 <div className="text-sm sm:text-sm font-bold mb-2">
                   {exercise === "pushup" ? "Push-up Mode" : "Handstand Mode"}
                 </div>
                 <p className="text-gray-300 text-xs sm:text-base">
-                  Click "Start Exercise" to begin tracking your {exercise === "pushup" ? "push-ups" : "handstand hold"}
+                  Click "Start Exercise" to begin tracking your{" "}
+                  {exercise === "pushup" ? "push-ups" : "handstand hold"}
                 </p>
                 <div className="mt-3 sm:mt-4 text-xs sm:text-sm text-gray-400">
                   <div className="flex items-center justify-center gap-2">
@@ -301,7 +334,9 @@ export default function PoseCamera({
             <div className="flex justify-between items-center">
               <div className="flex items-center gap-2">
                 <div className="w-2 h-2 rounded-full animate-pulse bg-green-400"></div>
-                <span className="text-xs font-medium text-green-400">Active</span>
+                <span className="text-xs font-medium text-green-400">
+                  Active
+                </span>
               </div>
               <div className="text-xs text-gray-300 capitalize">
                 {exercise === "pushup" ? `${repCount} reps` : `${holdTime}s`}
@@ -326,10 +361,15 @@ export default function PoseCamera({
             </div>
           </div>
           <div className="text-center p-2 bg-gray-900/50 rounded-lg">
-            <div className={`text-lg font-bold ${
-              formScore > 80 ? "text-green-400" : 
-              formScore > 60 ? "text-yellow-400" : "text-red-400"
-            }`}>
+            <div
+              className={`text-lg font-bold ${
+                formScore > 80
+                  ? "text-green-400"
+                  : formScore > 60
+                  ? "text-yellow-400"
+                  : "text-red-400"
+              }`}
+            >
               {formScore}%
             </div>
             <div className="text-xs text-gray-400">Form Score</div>
