@@ -185,8 +185,18 @@ export default function PoseCamera({
     <div className="relative rounded-2xl overflow-hidden shadow-2xl bg-black w-full max-w-6xl mx-auto">
       {/* Video element with responsive aspect ratio */}
       <div className="relative pt-[56.25%] bg-black">
+        {exercise === "handstand" && !holdStartTime && holdTime > 0 && (
+          <div className="absolute top-8 left-1/2 -translate-x-1/2 z-10">
+            <div className="text-center">
+              <div className="text-3xl animate-bounce mb-2">🎉</div>
+              <div className="text-sm font-bold bg-gradient-to-r from-yellow-400 to-orange-400 bg-clip-text text-transparent">
+                {holdTime}s Hold!
+              </div>
+            </div>
+          </div>
+        )}
         {exercise === "handstand" && formScore < 70 && (
-          <div className="absolute top-16 left-1/2 -translate-x-1/2 text-4xl animate-pulse">
+          <div className="absolute top-16 left-1/2 -translate-x-1/2 text-6xl animate-pulse">
             🍌
           </div>
         )}

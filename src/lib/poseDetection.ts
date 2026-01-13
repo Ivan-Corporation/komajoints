@@ -142,16 +142,19 @@ export const detectPushup = (
 
 // Handstand detection
 export interface HandstandDetectionResult {
-  holdTime: number;
-  isHolding: boolean;
   holdStartTime: number | null;
+  holdTime: number;
+  finalHoldTime?: number; 
+  isHolding: boolean;
   feedback: string;
   formScore: number;
+  holdEnded?: boolean;
 }
 
 export const detectHandstand = (
   landmarks: Landmark[],
-  holdStartTime: number | null
+  holdStartTime: number | null,
+  previousHoldTime: number = 0 // Add previous hold time to persist
 ): HandstandDetectionResult => {
   const leftShoulder = landmarks[11];
   const rightShoulder = landmarks[12];
@@ -160,81 +163,62 @@ export const detectHandstand = (
   const leftAnkle = landmarks[27];
   const rightAnkle = landmarks[28];
 
-  // Midpoints
+  // Check if body is inverted
   const shoulderY = (leftShoulder.y + rightShoulder.y) / 2;
   const hipY = (leftHip.y + rightHip.y) / 2;
+  const ankleY = (leftAnkle.y + rightAnkle.y) / 2;
 
-  const shoulderX = (leftShoulder.x + rightShoulder.x) / 2;
-  const hipX = (leftHip.x + rightHip.x) / 2;
-
-  // Inversion check (MediaPipe y-axis is inverted)
-  const isInverted = hipY < shoulderY - 0.03;
-  const isAligned = Math.abs(shoulderX - hipX) < 0.05;
-
-  // Angle points
-  const hip = {
-    x: (leftHip.x + rightHip.x) / 2,
-    y: (leftHip.y + rightHip.y) / 2,
-  };
-
-  const ankle = {
-    x: (leftAnkle.x + rightAnkle.x) / 2,
-    y: (leftAnkle.y + rightAnkle.y) / 2,
-  };
-
-  const angle = calculateAngle({ x: shoulderX, y: shoulderY }, hip, ankle);
-
-  const straightnessError = Math.abs(180 - angle);
+  const isInverted = shoulderY > ankleY;
+  const bodyAngle = Math.abs(shoulderY - ankleY);
+  const isAligned = Math.abs(shoulderY - hipY) < 0.1;
 
   let newHoldStartTime = holdStartTime;
-  let feedback = "Get inverted to start timer";
-  let formScore = 85;
+  let feedback = "";
+  let formScore = 85; // Base score for handstand
+  let holdEnded = false;
+  let finalHoldTime = 0;
 
-  // ───────────── FALL DETECTION ─────────────
-  if (!isInverted) {
-    if (holdStartTime) {
-      feedback = "You fell – timer stopped";
-    }
-    newHoldStartTime = null;
-  }
-
-  // ───────────── HOLD DETECTION ─────────────
-  if (isInverted) {
+  if (isInverted && bodyAngle > 0.25) {
     if (!holdStartTime) {
       newHoldStartTime = Date.now();
-      feedback = "Handstand detected! Timer started";
+      feedback = "Hold this position! Timer started!";
     } else {
-      feedback = "Holding handstand...";
+      const currentHoldTime = Math.floor((Date.now() - holdStartTime) / 1000);
+      feedback = `Great hold! ${currentHoldTime}s`;
     }
-
-    // Vertical alignment bonus
+    
+    // Adjust form score based on alignment
     if (isAligned) {
       formScore = 95;
+      if (!feedback.includes("Perfect")) {
+        feedback = "Perfect form! " + feedback;
+      }
     }
-
-    const angleScore = Math.max(0, 100 - straightnessError * 2);
-    formScore = Math.min(formScore, angleScore);
-
-    // 🍌 Banana feedback
-    if (straightnessError > 15) {
-      feedback = "🍌 Banana shape – straighten your body";
-    } else if (straightnessError > 8) {
-      feedback = "Slight arch – tighten core";
+  } else {
+    if (holdStartTime) {
+      // Hold just ended
+      const completedHoldTime = Math.floor((Date.now() - holdStartTime) / 1000);
+      finalHoldTime = completedHoldTime;
+      holdEnded = true;
+      feedback = `Hold completed: ${completedHoldTime}s`;
+      newHoldStartTime = null;
     } else {
-      feedback = "Perfect handstand form! 🔥";
+      feedback = "Get inverted to start timer";
     }
   }
 
-  const holdTime = newHoldStartTime
-    ? Math.floor((Date.now() - newHoldStartTime) / 1000)
-    : 0;
+  const holdTime = holdStartTime 
+    ? Math.floor((Date.now() - holdStartTime) / 1000) 
+    : previousHoldTime; // Keep previous time if not holding
 
   return {
     holdTime,
-    isHolding: !!newHoldStartTime,
-    holdStartTime: newHoldStartTime,
+    finalHoldTime: holdEnded ? finalHoldTime : undefined,
+    isHolding: !!holdStartTime && !holdEnded,
     feedback,
     formScore,
+    holdEnded,
+    holdStartTime: newHoldStartTime,
   };
 };
 

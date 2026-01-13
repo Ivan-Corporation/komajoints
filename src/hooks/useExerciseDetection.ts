@@ -1,3 +1,4 @@
+// hooks/useExerciseDetection.ts - Updated version
 import { useEffect, useRef, useState, useCallback } from "react";
 import {
   initializePoseLandmarker,
@@ -28,6 +29,7 @@ export const useExerciseDetection = ({
   const [holdTime, setHoldTime] = useState(0);
   const [holdStartTime, setHoldStartTime] = useState<number | null>(null);
   const [formFeedback, setFormFeedback] = useState<string>("");
+  const [completedHoldTime, setCompletedHoldTime] = useState<number>(0); // NEW: Store completed hold time
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,8 +37,7 @@ export const useExerciseDetection = ({
   const lastRepTime = useRef<number>(0);
   const isDownPosition = useRef<boolean>(false);
   const formScore = useRef<number>(100);
-  const detectionActive = useRef<boolean>(false);
-  const wasHoldingRef = useRef(false);
+  const lastHoldTimeRef = useRef<number>(0); // Track last hold time for persistence
 
   // Initialize pose landmarker
   useEffect(() => {
@@ -71,23 +72,26 @@ export const useExerciseDetection = ({
     };
   }, []);
 
-  // Reset exercise states when exercise changes
+  // Reset exercise states when exercise changes or stops
   useEffect(() => {
     if (!isActive) {
       setRepCount(0);
       setHoldTime(0);
       setHoldStartTime(null);
       setFormFeedback("");
+      setCompletedHoldTime(0); // Reset completed hold time
       lastRepTime.current = 0;
       isDownPosition.current = false;
       formScore.current = 100;
+      lastHoldTimeRef.current = 0;
     }
   }, [exercise, variation, isActive]);
 
   const detectExercise = useCallback(
     (landmarks: any[]) => {
       if (!landmarks || landmarks.length === 0) {
-        // Instead of trying to setFormFeedback, we'll handle this in the UI
+        // Show no person message in overlay
+        setFormFeedback("No person detected - move into frame");
         return;
       }
 
@@ -121,40 +125,67 @@ export const useExerciseDetection = ({
 
         isDownPosition.current = result.isDown;
         formScore.current = result.formScore;
-        // Update feedback state through a callback
+        
         if (result.feedback !== formFeedback) {
           setFormFeedback(result.feedback);
         }
       } else if (exercise === "handstand") {
-        const result = detectHandstand(landmarks[0], holdStartTime);
+        const result = detectHandstand(
+          landmarks[0],
+          holdStartTime,
+          lastHoldTimeRef.current // Pass last hold time for persistence
+        );
 
-        setHoldStartTime(result.holdStartTime);
-        setHoldTime(result.holdTime);
-
-        if (result.feedback !== formFeedback) {
-          setFormFeedback(result.feedback);
+        // Update hold start time
+        if (result.holdStartTime !== holdStartTime) {
+          setHoldStartTime(result.holdStartTime);
         }
 
-        if (result.isHolding) {
-          onHoldTime(result.holdTime);
+        // Update hold time - keep showing it even after hold ends
+        if (result.holdTime !== holdTime) {
+          setHoldTime(result.holdTime);
+          lastHoldTimeRef.current = result.holdTime;
+          
+          // Update parent with current hold time if still holding
+          if (result.isHolding) {
+            onHoldTime(result.holdTime);
+          }
         }
 
-        if (wasHoldingRef.current && !result.isHolding) {
+        // Handle completed hold
+        if (result.holdEnded && result.finalHoldTime) {
+          setCompletedHoldTime(result.finalHoldTime);
+          
+          // Log the completed hold
           onExerciseComplete({
             exercise: "handstand",
-            holdTime: result.holdTime,
+            holdTime: result.finalHoldTime,
             formScore: result.formScore,
-            notes: "Handstand hold ended",
+            notes: result.feedback,
           });
+          
+          // Show completion message for a few seconds
+          setFormFeedback(`Hold completed: ${result.finalHoldTime}s`);
+          
+          // Reset after showing completion for 3 seconds
+          setTimeout(() => {
+            if (!isActive) return;
+            setFormFeedback("Get inverted for next attempt");
+            lastHoldTimeRef.current = 0; // Reset for next attempt
+          }, 3000);
+        } else if (result.feedback !== formFeedback) {
+          setFormFeedback(result.feedback);
         }
-
-        wasHoldingRef.current = result.isHolding;
       }
     },
     [
       exercise,
       repCount,
       holdStartTime,
+      holdTime,
+      isActive,
+      variation,
+      formFeedback,
       onRepCount,
       onHoldTime,
       onExerciseComplete,
@@ -164,7 +195,7 @@ export const useExerciseDetection = ({
   return {
     poseLandmarker,
     repCount,
-    holdTime,
+    holdTime: completedHoldTime > 0 ? completedHoldTime : holdTime, // Show completed time if available
     holdStartTime,
     formFeedback,
     formScore: formScore.current,
@@ -175,10 +206,12 @@ export const useExerciseDetection = ({
       setRepCount(0);
       setHoldTime(0);
       setHoldStartTime(null);
+      setCompletedHoldTime(0);
       setFormFeedback("");
       lastRepTime.current = 0;
       isDownPosition.current = false;
       formScore.current = 100;
+      lastHoldTimeRef.current = 0;
     },
   };
 };
