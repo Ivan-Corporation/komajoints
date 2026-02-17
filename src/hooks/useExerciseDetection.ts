@@ -1,18 +1,17 @@
-// hooks/useExerciseDetection.ts - Updated version
+// hooks/useExerciseDetection.ts
+// Generic exercise detection hook - uses the exercise registry
+// instead of hard-coded exercise logic.
+
 import { useEffect, useRef, useState, useCallback } from "react";
-import {
-  initializePoseLandmarker,
-  detectPushup,
-  detectHandstand,
-} from "../lib/poseDetection";
-import type { ExerciseType } from "../types/exercises";
+import { initializePoseLandmarker } from "../lib/poseDetection";
+import { getExercise } from "../exercises";
+import type { BaseExerciseState } from "../exercises";
 
 interface UseExerciseDetectionProps {
-  exercise: ExerciseType;
+  exercise: string;
   variation: string;
   isActive: boolean;
-  onRepCount: (count: number) => void;
-  onHoldTime: (time: number) => void;
+  onMetricUpdate: (metric: number) => void;
   onExerciseComplete: (data: any) => void;
 }
 
@@ -20,24 +19,25 @@ export const useExerciseDetection = ({
   exercise,
   variation,
   isActive,
-  onRepCount,
-  onHoldTime,
+  onMetricUpdate,
   onExerciseComplete,
 }: UseExerciseDetectionProps) => {
   const [poseLandmarker, setPoseLandmarker] = useState<any>(null);
-  const [repCount, setRepCount] = useState(0);
-  const [holdTime, setHoldTime] = useState(0);
-  const [holdStartTime, setHoldStartTime] = useState<number | null>(null);
-  const [formFeedback, setFormFeedback] = useState<string>("");
-  const [completedHoldTime, setCompletedHoldTime] = useState<number>(0); // NEW: Store completed hold time
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Exercise state refs
-  const lastRepTime = useRef<number>(0);
-  const isDownPosition = useRef<boolean>(false);
-  const formScore = useRef<number>(100);
-  const lastHoldTimeRef = useRef<number>(0); // Track last hold time for persistence
+  // Exercise state stored as a ref to avoid re-render loops in the detection callback,
+  // with a separate React state for UI updates.
+  const exerciseDef = getExercise(exercise);
+  const [exerciseState, setExerciseState] = useState<BaseExerciseState>(
+    () => exerciseDef?.createInitialState() ?? { primaryMetric: 0, formScore: 100, feedback: "" },
+  );
+  const stateRef = useRef<BaseExerciseState>(exerciseState);
+
+  // Keep ref in sync
+  useEffect(() => {
+    stateRef.current = exerciseState;
+  }, [exerciseState]);
 
   // Initialize pose landmarker
   useEffect(() => {
@@ -58,7 +58,7 @@ export const useExerciseDetection = ({
         console.error("Failed to initialize pose detection:", err);
         if (mounted) {
           setError(
-            "Failed to load pose detection model. Please refresh the page."
+            "Failed to load pose detection model. Please refresh the page.",
           );
           setIsLoading(false);
         }
@@ -72,146 +72,63 @@ export const useExerciseDetection = ({
     };
   }, []);
 
-  // Reset exercise states when exercise changes or stops
+  // Reset when exercise changes or tracking stops
   useEffect(() => {
-    if (!isActive) {
-      setRepCount(0);
-      setHoldTime(0);
-      setHoldStartTime(null);
-      setFormFeedback("");
-      setCompletedHoldTime(0); // Reset completed hold time
-      lastRepTime.current = 0;
-      isDownPosition.current = false;
-      formScore.current = 100;
-      lastHoldTimeRef.current = 0;
+    const def = getExercise(exercise);
+    if (def) {
+      const initial = def.createInitialState();
+      setExerciseState(initial);
+      stateRef.current = initial;
     }
   }, [exercise, variation, isActive]);
 
   const detectExercise = useCallback(
     (landmarks: any[]) => {
       if (!landmarks || landmarks.length === 0) {
-        // Show no person message in overlay
-        setFormFeedback("No person detected - move into frame");
+        setExerciseState((prev) => ({
+          ...prev,
+          feedback: "No person detected - move into frame",
+        }));
         return;
       }
 
-      if (exercise === "pushup") {
-        const result = detectPushup(
-          landmarks[0],
-          repCount,
-          isDownPosition.current,
-          lastRepTime.current,
-          variation
-        );
+      const def = getExercise(exercise);
+      if (!def) return;
 
-        // Update state
-        if (result.reps !== repCount) {
-          const newRepCount = result.reps;
-          setRepCount(newRepCount);
-          onRepCount(newRepCount);
-          lastRepTime.current = Date.now();
+      const result = def.detect(landmarks[0], stateRef.current, variation);
 
-          // Log every 5 reps
-          if (newRepCount % 5 === 0) {
-            onExerciseComplete({
-              exercise: "pushup",
-              variation: result.variation,
-              reps: newRepCount,
-              formScore: result.formScore,
-              notes: result.feedback,
-            });
-          }
-        }
+      // Update state
+      stateRef.current = result.state;
+      setExerciseState(result.state);
 
-        isDownPosition.current = result.isDown;
-        formScore.current = result.formScore;
-        
-        if (result.feedback !== formFeedback) {
-          setFormFeedback(result.feedback);
-        }
-      } else if (exercise === "handstand") {
-        const result = detectHandstand(
-          landmarks[0],
-          holdStartTime,
-          lastHoldTimeRef.current // Pass last hold time for persistence
-        );
+      // Notify parent of metric changes
+      if (result.state.primaryMetric !== stateRef.current.primaryMetric) {
+        onMetricUpdate(result.state.primaryMetric);
+      }
 
-        // Update hold start time
-        if (result.holdStartTime !== holdStartTime) {
-          setHoldStartTime(result.holdStartTime);
-        }
-
-        // Update hold time - keep showing it even after hold ends
-        if (result.holdTime !== holdTime) {
-          setHoldTime(result.holdTime);
-          lastHoldTimeRef.current = result.holdTime;
-          
-          // Update parent with current hold time if still holding
-          if (result.isHolding) {
-            onHoldTime(result.holdTime);
-          }
-        }
-
-        // Handle completed hold
-        if (result.holdEnded && result.finalHoldTime) {
-          setCompletedHoldTime(result.finalHoldTime);
-          
-          // Log the completed hold
-          onExerciseComplete({
-            exercise: "handstand",
-            holdTime: result.finalHoldTime,
-            formScore: result.formScore,
-            notes: result.feedback,
-          });
-          
-          // Show completion message for a few seconds
-          setFormFeedback(`Hold completed: ${result.finalHoldTime}s`);
-          
-          // Reset after showing completion for 3 seconds
-          setTimeout(() => {
-            if (!isActive) return;
-            setFormFeedback("Get inverted for next attempt");
-            lastHoldTimeRef.current = 0; // Reset for next attempt
-          }, 3000);
-        } else if (result.feedback !== formFeedback) {
-          setFormFeedback(result.feedback);
-        }
+      // Log if needed
+      if (result.shouldLog && result.logData) {
+        onExerciseComplete(result.logData);
       }
     },
-    [
-      exercise,
-      repCount,
-      holdStartTime,
-      holdTime,
-      isActive,
-      variation,
-      formFeedback,
-      onRepCount,
-      onHoldTime,
-      onExerciseComplete,
-    ]
+    [exercise, variation, onMetricUpdate, onExerciseComplete],
   );
+
+  const resetDetection = useCallback(() => {
+    const def = getExercise(exercise);
+    if (def) {
+      const initial = def.createInitialState();
+      setExerciseState(initial);
+      stateRef.current = initial;
+    }
+  }, [exercise]);
 
   return {
     poseLandmarker,
-    repCount,
-    holdTime: completedHoldTime > 0 ? completedHoldTime : holdTime, // Show completed time if available
-    holdStartTime,
-    formFeedback,
-    formScore: formScore.current,
+    exerciseState,
     isLoading,
     error,
     detectExercise,
-    resetDetection: () => {
-      setRepCount(0);
-      setHoldTime(0);
-      setHoldStartTime(null);
-      setCompletedHoldTime(0);
-      setFormFeedback("");
-      lastRepTime.current = 0;
-      isDownPosition.current = false;
-      formScore.current = 100;
-      lastHoldTimeRef.current = 0;
-    },
+    resetDetection,
   };
 };
