@@ -1,6 +1,8 @@
 // types/exercises.ts
-export type ExerciseType = "pushup" | "handstand" | "plank";
-export type PushupVariation = "regular" | "wide" | "diamond";
+
+// ExerciseType is now a string - the registry defines which IDs are valid.
+// This allows adding new exercises without modifying this file.
+export type ExerciseType = string;
 
 export interface ExerciseLog {
   id: string;
@@ -8,18 +10,22 @@ export interface ExerciseLog {
   variation?: string;
   reps?: number;
   duration?: number; // in seconds
-  holdTime?: number; // for handstands
+  holdTime?: number; // for hold-based exercises
   formScore: number; // 0-100
   timestamp: string;
   notes?: string;
 }
 
+// Per-exercise aggregated stats
+export interface ExerciseMetricStats {
+  totalMetric: number;
+  bestMetric: number;
+}
+
 export interface GlobalStats {
-  totalPushups: number;
-  totalHandstandTime: number; // in seconds
   totalSessions: number;
-  bestHandstandTime: number; // in seconds
-  bestFormScore: number; // 0-100
+  bestFormScore: number;
+  exercises: Record<string, ExerciseMetricStats>;
 }
 
 export interface Landmark {
