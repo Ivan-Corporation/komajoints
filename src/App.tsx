@@ -7,7 +7,9 @@ import ExerciseDashboard from "./components/ExerciseDashboard";
 import PoseCamera from "./components/PoseCamera";
 import ExerciseLogger from "./components/ExerciseLogger";
 import ExerciseCard from "./components/ExerciseCard";
+import ExerciseGallery from "./components/ExerciseGallery";
 import { getExercise } from "./exercises";
+import { playStartBeep } from "./utils/sounds";
 import type { ExerciseLog, GlobalStats } from "./types/exercises";
 
 function migrateGlobalStats(raw: any): GlobalStats {
@@ -58,6 +60,7 @@ export default function App() {
 
   const handleStart = () => {
     setIsExercising(true);
+    playStartBeep();
     captureScreenshot();
     setTimeout(() => {
       cameraRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -130,6 +133,11 @@ export default function App() {
               onMetricUpdate={() => {}}
               onExerciseComplete={(data) => addLog(data)}
             />
+          </div>
+
+          {/* Exercise Gallery - below camera */}
+          <div className="bg-gray-900/40 rounded-xl p-4 border border-gray-800/50">
+            <ExerciseGallery />
           </div>
         </div>
 
