@@ -8,10 +8,20 @@
 import { registerExercise, getExercise, getAllExercises, getExerciseIds } from "./registry";
 import pushupExercise from "./pushup";
 import handstandExercise from "./handstand";
+import plankExercise from "./plank";
+import hspuExercise from "./hspu";
+import frontLeverExercise from "./frontlever";
+import backLeverExercise from "./backlever";
+import plancheExercise from "./planche";
 
 // Register all exercises
 registerExercise(pushupExercise);
 registerExercise(handstandExercise);
+registerExercise(plankExercise);
+registerExercise(hspuExercise);
+registerExercise(frontLeverExercise);
+registerExercise(backLeverExercise);
+registerExercise(plancheExercise);
 
 // Re-export registry functions
 export { getExercise, getAllExercises, getExerciseIds };
