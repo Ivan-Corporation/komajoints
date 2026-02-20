@@ -42,6 +42,82 @@ const exerciseGuides: Record<string, { positions: { label: string; art: string; 
       },
     ],
   },
+  frontlever: {
+    positions: [
+      {
+        label: "Tuck Front Lever",
+        art: "  __|__\n /     \\\n|  /\\   |\n  /  \\",
+        desc: "Hang from bar, pull knees to chest. Keep arms straight. Depress shoulders and engage lats.",
+      },
+      {
+        label: "Straddle",
+        art: "__|__\n     \\\n------\n/",
+        desc: "Extend hips with legs spread. Reduces leverage compared to full. Focus on lat engagement.",
+      },
+      {
+        label: "Full Front Lever",
+        art: "__|__\n\n-----------\n",
+        desc: "Body fully horizontal, face up, arms straight. Requires massive lat and core strength.",
+      },
+    ],
+  },
+  backlever: {
+    positions: [
+      {
+        label: "Tuck Back Lever",
+        art: "  __|__\n /     \\\n|   /\\  |\n   /  \\",
+        desc: "Hang and rotate backward, tuck knees to chest. Keep shoulders retracted. Build up slowly.",
+      },
+      {
+        label: "Straddle",
+        art: "     __|__\n    /\n---------\n          \\",
+        desc: "Extend body with legs spread. Face down. Requires good shoulder flexibility.",
+      },
+      {
+        label: "Full Back Lever",
+        art: "   __|__\n\n-----------",
+        desc: "Body fully horizontal, face down. Demands shoulder flexibility and straight-arm strength.",
+      },
+    ],
+  },
+  planche: {
+    positions: [
+      {
+        label: "Tuck Planche",
+        art: " /\\\n(  )\n ||",
+        desc: "Lean forward on hands, tuck knees to chest, lift feet off ground. Protract shoulders.",
+      },
+      {
+        label: "Straddle Planche",
+        art: "\\       /\n ------\n   ||",
+        desc: "Extend hips with legs spread wide. Lean heavily forward. Requires extreme wrist and shoulder strength.",
+      },
+      {
+        label: "Full Planche",
+        art: "----------\n    ||",
+        desc: "Body fully horizontal supported only by hands. One of the hardest calisthenics skills.",
+      },
+    ],
+  },
+  hspu: {
+    positions: [
+      {
+        label: "Wall HSPU",
+        art: " /\\\n | \n/|\\\n |\n o\n---",
+        desc: "Kick up to wall handstand. Lower head to ground by bending elbows, then push back up.",
+      },
+      {
+        label: "Freestanding HSPU",
+        art: " /\\\n | \n/|\\\n |\n o",
+        desc: "Perform handstand push-ups without wall. Requires excellent balance and pressing strength.",
+      },
+      {
+        label: "Form Check",
+        art: "Elbows: Track at 45\u00B0\nHead: Touch ground gently\nCore: Stay tight\nPush: Through palms evenly",
+        desc: "Lower slowly, touch head to ground, press back to lockout. Keep body straight throughout.",
+      },
+    ],
+  },
 };
 
 export default function ExerciseGallery() {
@@ -118,10 +194,12 @@ export default function ExerciseGallery() {
         <div className="text-[10px] text-gray-500 uppercase font-medium mb-2">Pose Landmarks Used</div>
         <div className="flex flex-wrap gap-1.5">
           {[
+            "Nose (0)",
             "Shoulders (11,12)",
             "Elbows (13,14)",
             "Wrists (15,16)",
             "Hips (23,24)",
+            "Knees (25,26)",
             "Ankles (27,28)",
           ].map((lm) => (
             <span key={lm} className="text-[10px] px-2 py-0.5 bg-gray-800/40 rounded text-gray-500 font-mono">

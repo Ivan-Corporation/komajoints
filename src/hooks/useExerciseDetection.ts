@@ -106,11 +106,12 @@ export const useExerciseDetection = ({
       const result = def.detect(landmarks[0], prevState, variation);
       const nextState = result.state;
 
-      // --- Sound effects ---
+      // --- Sound effects (generic: works for any exercise type) ---
       const metricChanged = nextState.primaryMetric !== prevState.primaryMetric;
+      const isHoldExercise = def.metricLabel === "Hold Time";
 
-      if (exercise === "pushup" && metricChanged && nextState.primaryMetric > 0) {
-        // Rep completed
+      if (!isHoldExercise && metricChanged && nextState.primaryMetric > 0) {
+        // Rep-based exercise: beep on each rep, chime on milestones
         if (nextState.primaryMetric % 5 === 0) {
           playMilestoneChime();
         } else {
@@ -118,7 +119,7 @@ export const useExerciseDetection = ({
         }
       }
 
-      if (exercise === "handstand") {
+      if (isHoldExercise) {
         const prev = prevState as any;
         const next = nextState as any;
 
@@ -132,7 +133,7 @@ export const useExerciseDetection = ({
           }
         }
 
-        // Fall detection: was holding, now not
+        // Fall/release detection: was holding, now not
         if (prev.isHolding && !next.isHolding && prev.primaryMetric > 0) {
           playFallSound();
           lastHoldSecondRef.current = 0;
