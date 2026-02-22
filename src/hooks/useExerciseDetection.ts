@@ -1,11 +1,17 @@
 // hooks/useExerciseDetection.ts
 // Generic exercise detection hook - uses the exercise registry
-// instead of hard-coded exercise logic.
+// instead of hard-coded exercise logic. Plays sound effects on state changes.
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { initializePoseLandmarker } from "../lib/poseDetection";
 import { getExercise } from "../exercises";
 import type { BaseExerciseState } from "../exercises";
+import {
+  playRepBeep,
+  playMilestoneChime,
+  playHoldTick,
+  playFallSound,
+} from "../utils/sounds";
 
 interface UseExerciseDetectionProps {
   exercise: string;
@@ -26,15 +32,18 @@ export const useExerciseDetection = ({
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Exercise state stored as a ref to avoid re-render loops in the detection callback,
-  // with a separate React state for UI updates.
   const exerciseDef = getExercise(exercise);
   const [exerciseState, setExerciseState] = useState<BaseExerciseState>(
-    () => exerciseDef?.createInitialState() ?? { primaryMetric: 0, formScore: 100, feedback: "" },
+    () =>
+      exerciseDef?.createInitialState() ?? {
+        primaryMetric: 0,
+        formScore: 100,
+        feedback: "",
+      },
   );
   const stateRef = useRef<BaseExerciseState>(exerciseState);
+  const lastHoldSecondRef = useRef<number>(0);
 
-  // Keep ref in sync
   useEffect(() => {
     stateRef.current = exerciseState;
   }, [exerciseState]);
@@ -47,9 +56,7 @@ export const useExerciseDetection = ({
       try {
         setIsLoading(true);
         setError(null);
-
         const landmarker = await initializePoseLandmarker();
-
         if (mounted) {
           setPoseLandmarker(landmarker);
           setIsLoading(false);
@@ -66,7 +73,6 @@ export const useExerciseDetection = ({
     };
 
     initPoseDetection();
-
     return () => {
       mounted = false;
     };
@@ -79,6 +85,7 @@ export const useExerciseDetection = ({
       const initial = def.createInitialState();
       setExerciseState(initial);
       stateRef.current = initial;
+      lastHoldSecondRef.current = 0;
     }
   }, [exercise, variation, isActive]);
 
@@ -95,18 +102,52 @@ export const useExerciseDetection = ({
       const def = getExercise(exercise);
       if (!def) return;
 
-      const result = def.detect(landmarks[0], stateRef.current, variation);
+      const prevState = stateRef.current;
+      const result = def.detect(landmarks[0], prevState, variation);
+      const nextState = result.state;
 
-      // Update state
-      stateRef.current = result.state;
-      setExerciseState(result.state);
+      // --- Sound effects (generic: works for any exercise type) ---
+      const metricChanged = nextState.primaryMetric !== prevState.primaryMetric;
+      const isHoldExercise = def.metricLabel === "Hold Time";
 
-      // Notify parent of metric changes
-      if (result.state.primaryMetric !== stateRef.current.primaryMetric) {
-        onMetricUpdate(result.state.primaryMetric);
+      if (!isHoldExercise && metricChanged && nextState.primaryMetric > 0) {
+        // Rep-based exercise: beep on each rep, chime on milestones
+        if (nextState.primaryMetric % 5 === 0) {
+          playMilestoneChime();
+        } else {
+          playRepBeep();
+        }
       }
 
-      // Log if needed
+      if (isHoldExercise) {
+        const prev = prevState as any;
+        const next = nextState as any;
+
+        // Hold tick every second
+        if (next.isHolding && next.primaryMetric > lastHoldSecondRef.current) {
+          lastHoldSecondRef.current = next.primaryMetric;
+          if (next.primaryMetric % 10 === 0 && next.primaryMetric > 0) {
+            playMilestoneChime();
+          } else {
+            playHoldTick();
+          }
+        }
+
+        // Fall/release detection: was holding, now not
+        if (prev.isHolding && !next.isHolding && prev.primaryMetric > 0) {
+          playFallSound();
+          lastHoldSecondRef.current = 0;
+        }
+      }
+
+      // Update state
+      stateRef.current = nextState;
+      setExerciseState(nextState);
+
+      if (metricChanged) {
+        onMetricUpdate(nextState.primaryMetric);
+      }
+
       if (result.shouldLog && result.logData) {
         onExerciseComplete(result.logData);
       }
@@ -120,6 +161,7 @@ export const useExerciseDetection = ({
       const initial = def.createInitialState();
       setExerciseState(initial);
       stateRef.current = initial;
+      lastHoldSecondRef.current = 0;
     }
   }, [exercise]);
 

@@ -21,160 +21,72 @@ export default function ExerciseCard({
 }: ExerciseCardProps) {
   const exercises = getAllExercises();
   const currentDef = getExercise(exercise);
-  const tips = currentDef?.getTips(variation) ?? [];
   const variations = currentDef?.variations ?? [];
 
-  const tipsTitle =
-    variations.length > 0
-      ? `${variations.find((v) => v.id === variation)?.name ?? variation} ${currentDef?.name}`
-      : (currentDef?.name ?? exercise);
-
   return (
-    <div className=" rounded-2xl p-6 shadow-xl">
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-2xl font-bold">Exercise Control</h2>
-        <div
-          className={`flex items-center gap-2 px-3 py-1 rounded-full ${isActive ? "bg-green-900/30 text-green-400 animate-pulse" : "bg-gray-700 text-gray-400"}`}
-        >
-          <div
-            className={`w-2 h-2 rounded-full ${isActive ? "bg-green-400 animate-pulse" : "bg-gray-500"}`}
-          />
-          {isActive ? "Live Tracking" : "Ready to Start"}
-        </div>
-      </div>
-
-      {/* Exercise Selection */}
-      <div className="mb-6">
-        <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
-          <span>{"\u{1F3CB}\uFE0F"}</span> Select Exercise
-        </h3>
-        <div className="grid grid-cols-2 gap-3">
+    <div className="space-y-3">
+      {/* Row 1: Exercise tabs + Start/Stop */}
+      <div className="flex items-center gap-3">
+        {/* Exercise tabs */}
+        <div className="flex items-center gap-1.5 flex-1 min-w-0">
           {exercises.map((ex) => (
             <button
               key={ex.id}
               onClick={() => onExerciseChange(ex.id)}
-              className={`p-4 rounded-xl transition-all duration-200 flex flex-col items-center justify-center ${
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${
                 exercise === ex.id
-                  ? `bg-gradient-to-br ${ex.cardGradient} text-white shadow-lg scale-[1.02] border-2 border-white/20`
-                  : "bg-gray-700 hover:bg-gray-600 border-2 border-transparent"
+                  ? `bg-gradient-to-r ${ex.cardGradient} text-white shadow-md`
+                  : "bg-gray-800/60 text-gray-400 hover:bg-gray-700/60 hover:text-gray-200"
               }`}
             >
-              <div className="text-2xl mb-1">{ex.icon}</div>
-              <div className="font-medium">{ex.name}</div>
-              <div className="text-xs opacity-80 mt-1">{ex.description}</div>
+              <span>{ex.icon}</span>
+              <span className="hidden sm:inline">{ex.name}</span>
             </button>
           ))}
         </div>
+
+        {/* Start / Stop */}
+        <div className="flex items-center gap-2 flex-shrink-0">
+          {!isActive ? (
+            <button
+              onClick={onStart}
+              className="flex items-center gap-2 px-5 py-2 rounded-lg font-bold text-sm bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 shadow-lg hover:shadow-green-500/20 transition-all"
+            >
+              <span>{"\u25B6"}</span>
+              <span>Start</span>
+            </button>
+          ) : (
+            <button
+              onClick={onStop}
+              className="flex items-center gap-2 px-5 py-2 rounded-lg font-bold text-sm bg-gradient-to-r from-red-500 to-pink-500 hover:from-red-600 hover:to-pink-600 shadow-lg hover:shadow-red-500/20 transition-all"
+            >
+              <span>{"\u23F9"}</span>
+              <span>Stop</span>
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Variation Selection (only if exercise has variations) */}
+      {/* Row 2: Variations (only if exercise has them) */}
       {variations.length > 0 && (
-        <div className="mb-6">
-          <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
-            <span>{"\u{1F3AF}"}</span> {currentDef?.name} Variation
-          </h3>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {variations.map((varItem) => (
-              <button
-                key={varItem.id}
-                onClick={() => onVariationChange(varItem.id)}
-                className={`p-3 rounded-lg transition-all duration-200 flex flex-col items-center justify-center ${
-                  variation === varItem.id
-                    ? "bg-cyan-900/30 border-2 border-cyan-500"
-                    : "bg-gray-700 hover:bg-gray-600 border-2 border-transparent"
-                }`}
-              >
-                <div className="text-lg mb-1">{varItem.icon}</div>
-                <div className="font-medium text-sm">{varItem.name}</div>
-                <div className="text-xs text-gray-300 mt-1">
-                  {varItem.description}
-                </div>
-              </button>
-            ))}
-          </div>
+        <div className="flex items-center gap-1.5">
+          <span className="text-[10px] text-gray-500 uppercase font-medium mr-1">Variation:</span>
+          {variations.map((v) => (
+            <button
+              key={v.id}
+              onClick={() => onVariationChange(v.id)}
+              className={`px-2.5 py-1 rounded-md text-xs font-medium transition-all ${
+                variation === v.id
+                  ? "bg-cyan-900/40 text-cyan-300 border border-cyan-500/40"
+                  : "bg-gray-800/40 text-gray-400 hover:bg-gray-700/40 border border-transparent"
+              }`}
+            >
+              <span className="mr-1">{v.icon}</span>
+              {v.name}
+            </button>
+          ))}
         </div>
       )}
-
-      {/* Controls */}
-      <div className="flex sm:flex-row flex-col gap-4 mb-6">
-        <button
-          onClick={onStart}
-          disabled={isActive}
-          className={`flex-1 py-3 px-6 rounded-xl font-bold transition-all duration-200 flex items-center justify-center gap-3 ${
-            isActive
-              ? "bg-gray-700 cursor-not-allowed opacity-70"
-              : "bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 shadow-lg hover:shadow-green-500/25"
-          }`}
-        >
-          {isActive ? (
-            <>
-              <div className="w-3 h-3 rounded-full bg-green-400 animate-pulse" />
-              <span>Exercise Active</span>
-            </>
-          ) : (
-            <>
-              <span className="text-xl">{"\u25B6"}</span>
-              <span>Start Exercise</span>
-            </>
-          )}
-        </button>
-
-        <button
-          onClick={onStop}
-          disabled={!isActive}
-          className={`py-3 px-6 rounded-xl font-bold transition-all duration-200 flex items-center justify-center ${
-            !isActive
-              ? "bg-gray-700 cursor-not-allowed opacity-70"
-              : "bg-gradient-to-r from-red-500 to-pink-500 hover:from-red-600 hover:to-pink-600 shadow-lg hover:shadow-red-500/25"
-          }`}
-        >
-          <span className="text-xl">{"\u23F9"}</span>
-          <span className="ml-2">Stop</span>
-        </button>
-      </div>
-
-      {/* Exercise Tips */}
-      <div className="bg-gray-900/50 rounded-xl p-4 border border-gray-700/50">
-        <h4 className="font-semibold text-lg mb-3 flex items-center gap-2">
-          <span className="text-cyan-300">{"\u{1F4A1}"}</span>
-          <span className="text-cyan-300">Tips for {tipsTitle}</span>
-        </h4>
-        <ul className="space-y-2">
-          {tips.map((tip, index) => (
-            <li
-              key={index}
-              className="flex items-start gap-2 text-sm text-gray-300"
-            >
-              <span className="text-green-400 mt-0.5">{"\u2713"}</span>
-              <span>{tip}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      {/* Current Exercise Info */}
-      <div className="mt-4 p-3 bg-gradient-to-r from-gray-900 to-gray-800 rounded-lg border border-gray-700">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="text-xl">{currentDef?.icon}</span>
-            <div>
-              <div className="font-medium capitalize">
-                {variations.length > 0
-                  ? `${variation} ${currentDef?.name}`
-                  : currentDef?.name}
-              </div>
-              <div className="text-xs text-gray-400">
-                {currentDef
-                  ? `Tracks ${currentDef.metricLabel.toLowerCase()} & form`
-                  : ""}
-              </div>
-            </div>
-          </div>
-          <div className="text-xs px-2 py-1 bg-gray-700 rounded">
-            {isActive ? "LIVE" : "READY"}
-          </div>
-        </div>
-      </div>
     </div>
   );
 }
