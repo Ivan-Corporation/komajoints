@@ -12,6 +12,7 @@ import frontLeverExercise from "./frontLever";
 import backLeverExercise from "./backLever";
 import plancheExercise from "./planche";
 import hspuExercise from "./hspu";
+import oneArmHangExercise from "./oneArmHang";
 
 // Register all exercises
 registerExercise(pushupExercise);
@@ -20,6 +21,7 @@ registerExercise(frontLeverExercise);
 registerExercise(backLeverExercise);
 registerExercise(plancheExercise);
 registerExercise(hspuExercise);
+registerExercise(oneArmHangExercise);
 
 // Re-export registry functions
 export { getExercise, getAllExercises, getExerciseIds };
